@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WortNetz · 德語構詞網絡學習工具</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --prefix-bg: #dbeafe;
+      --prefix-text: #1e40af;
+      --root-bg: #fef3c7;
+      --root-text: #92400e;
+      --suffix-bg: #dcfce7;
+      --suffix-text: #166534;
+      --tag-daily: #e0f2fe;
+      --tag-daily-text: #0369a1;
+      --tag-literal: #f3e8ff;
+      --tag-literal-text: #7e22ce;
+      --tag-formal: #f1f5f9;
+      --tag-formal-text: #475569;
+      --tag-written: #ffedd5;
+      --tag-written-text: #c2410c;
+      --tag-business: #fef9c3;
+      --tag-business-text: #a16207;
+      --tag-figurative: #fce7f3;
+      --tag-figurative-text: #be185d;
+      --ok-bg: #ecfdf5;
+      --ok-text: #047857;
+      --ok-border: #a7f3d0;
+      --read-bg: #eff6ff;
+      --read-text: #1d4ed8;
+      --read-border: #bfdbfe;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 12px 20px;
+    }
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: baseline; gap: 8px; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { font-size: 0.85rem; color: var(--muted); }
+
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .mode-tabs {
+      display: flex;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .container {
+      max-width: 1100px;
+      margin: 20px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 768px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .sidebar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      height: fit-content;
+      box-shadow: var(--shadow);
+    }
+    .sidebar-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .search-box, .select-box {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: var(--card);
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+    .filter-group {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      margin-top: 4px;
+    }
+    .filter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.88rem;
+    }
+    .filter-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .stats-line {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    .main-area { display: flex; flex-direction: column; gap: 16px; }
+    .insight-banner {
+      background: var(--primary-light);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+    .insight-banner .title { font-size: 1rem; font-weight: 700; color: #1e3a8a; }
+    .insight-banner .desc { font-size: 0.9rem; color: #1e40af; margin-top: 2px; }
+
+    .cards-grid { display: flex; flex-direction: column; gap: 14px; }
+    .word-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .word-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .word-morph { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .word-title { font-size: 1.35rem; font-weight: 700; margin-right: 6px; }
+    .chip {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: none;
+    }
+    .chip-prefix { background: var(--prefix-bg); color: var(--prefix-text); }
+    .chip-root   { background: var(--root-bg);   color: var(--root-text); }
+    .chip-suffix { background: var(--suffix-bg); color: var(--suffix-text); }
+    .chip-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    .sense-item {
+      padding: 12px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .sense-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .sense-item.is-mastered { opacity: 0.65; }
+    .sense-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .sense-top-left, .sense-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .meaning-zh { font-size: 1rem; font-weight: 700; }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .badge-literal-true { background: #ede9fe; color: #6d28d9; }
+    .badge-literal-false { background: #f1f5f9; color: #475569; }
+    .badge-daily { background: var(--tag-daily); color: var(--tag-daily-text); }
+    .badge-literal { background: var(--tag-literal); color: var(--tag-literal-text); }
+    .badge-formal { background: var(--tag-formal); color: var(--tag-formal-text); }
+    .badge-written { background: var(--tag-written); color: var(--tag-written-text); }
+    .badge-business { background: var(--tag-business); color: var(--tag-business-text); }
+    .badge-figurative { background: var(--tag-figurative); color: var(--tag-figurative-text); }
+
+    .action-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .action-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .action-btn.read-active {
+      background: var(--read-bg);
+      color: var(--read-text);
+      border-color: var(--read-border);
+    }
+    .action-btn.master-active {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
+    }
+
+    .sentence-box {
+      background: #f8fafc;
+      border-left: 3px solid var(--primary);
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sentence-de { font-size: 1rem; font-weight: 500; color: #0f172a; }
+    .sentence-zh { font-size: 0.88rem; color: var(--muted); margin-top: 2px; }
+
+    /* Inline edit form */
+    .edit-form {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .edit-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .edit-input {
+      width: 100%;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .edit-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .empty-state, .loading-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
+    }
+
+    /* Config Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: var(--radius);
+      max-width: 440px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+    .modal h2 { font-size: 1.1rem; margin-bottom: 6px; }
+    .modal p { font-size: 0.86rem; color: var(--muted); margin-bottom: 14px; }
+    .modal input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <h1>WortNetz</h1>
+      <span>德語構詞網絡</span>
+    </div>
+    <div class="header-right">
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-btn active" data-mode="prefix" onclick="switchMode('prefix')">前綴 Prefix</button>
+        <button class="mode-btn" data-mode="root" onclick="switchMode('root')">字根 Root</button>
+        <button class="mode-btn" data-mode="suffix" onclick="switchMode('suffix')">後綴 Suffix</button>
+      </div>
+      <button class="icon-btn" onclick="loadData()">重新整理</button>
+      <button class="icon-btn" onclick="openConfigModal()">連線設定</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <aside class="sidebar">
+    <div class="sidebar-title">全域搜尋 (Search All)</div>
+    <input type="text" id="searchInput" class="search-box" placeholder="搜尋整個資料庫..." oninput="render()" />
+
+    <div class="sidebar-title" id="sidebarTitle">選擇前綴 (Prefix)</div>
+    <select id="keySelect" class="select-box" onchange="currentKey = this.value; render();"></select>
+
+    <div class="filter-group">
+      <div class="sidebar-title">閱讀狀態 (Verify)</div>
+      <select id="readFilter" class="select-box" style="margin-bottom: 10px;" onchange="render()">
+        <option value="all">全部 (已讀 + 未讀)</option>
+        <option value="unread">只看未讀 (新進資料)</option>
+        <option value="read">只看已讀</option>
+      </select>
+
+      <div class="sidebar-title">篩選釋義 (Senses)</div>
+      <div class="filter-row">
+        <label><input type="checkbox" id="filterHideMastered" checked onchange="render()" /> 隱藏已熟悉的釋義</label>
+        <label><input type="checkbox" id="filterLiteralOnly" onchange="render()" /> 只看字面意義 (is_literal)</label>
+        <label><input type="checkbox" id="filterDailyOnly" onchange="render()" /> 只看日常高頻 (daily)</label>
+      </div>
+      <div class="stats-line" id="statsLine"></div>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <div id="insightBanner" class="insight-banner"></div>
+    <div id="cardsGrid" class="cards-grid">
+      <div class="loading-state">正在連線至 Supabase 載入資料...</div>
+    </div>
+  </main>
+</div>
+
+<!-- Supabase Config Modal -->
+<div id="configModal" class="modal-backdrop">
+  <div class="modal">
+    <h2>設定 Supabase 連線</h2>
+    <p>設定只會儲存在你這個瀏覽器的 <code>localStorage</code>，不會上傳到公開的 GitHub Repo。請填入 <strong>Project URL</strong> 與 <strong>anon public key</strong>（切勿填入 service_role key）。</p>
+    <input type="text" id="cfgUrl" placeholder="https://YOUR_PROJECT.supabase.co" />
+    <input type="password" id="cfgKey" placeholder="eyJ... (Supabase anon key)" />
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button class="icon-btn" onclick="closeConfigModal()">取消</button>
+      <button class="btn-primary" onclick="saveConfig()">儲存並連線</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CFG_URL_KEY = 'wortnetz_sb_url';
+const CFG_ANON_KEY = 'wortnetz_sb_anon';
+
+let sb = null;
+let affixes = [];
+let words = [];
+let currentMode = 'prefix';
+let currentKey = '__ALL__';
+let editingSenseId = null;
+
+function initSupabase() {
+  const url = localStorage.getItem(CFG_URL_KEY);
+  const key = localStorage.getItem(CFG_ANON_KEY);
+  if (!url || !key) {
+    openConfigModal();
+    document.getElementById('cardsGrid').innerHTML = `<div class="empty-state">尚未設定 Supabase 連線資訊，請點擊右上角「連線設定」輸入 Project URL 與 anon key。</div>`;
+    return false;
+  }
+  sb = window.supabase.createClient(url, key);
+  return true;
+}
+
+function openConfigModal() {
+  document.getElementById('cfgUrl').value = localStorage.getItem(CFG_URL_KEY) || '';
+  document.getElementById('cfgKey').value = localStorage.getItem(CFG_ANON_KEY) || '';
+  document.getElementById('configModal').classList.add('open');
+}
+
+function closeConfigModal() {
+  document.getElementById('configModal').classList.remove('open');
+}
+
+function saveConfig() {
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  if (!url || !key) {
+    alert('請同時填寫 Supabase URL 與 anon key');
+    return;
+  }
+  localStorage.setItem(CFG_URL_KEY, url);
+  localStorage.setItem(CFG_ANON_KEY, key);
+  closeConfigModal();
+  if (initSupabase()) loadData();
+}
+
+async function loadData() {
+  if (!sb && !initSupabase()) return;
+  const grid = document.getElementById('cardsGrid');
+  grid.innerHTML = `<div class="loading-state">正在從 Supabase 載入資料...</div>`;
+
+  try {
+    const [affixRes, wordRes, senseRes] = await Promise.all([
+      sb.from('de_morph_affixes').select('*'),
+      sb.from('de_morph_words').select('*').order('word'),
+      sb.from('de_morph_senses').select('*').order('sort_order')
+    ]);
+
+    if (affixRes.error) throw affixRes.error;
+    if (wordRes.error) throw wordRes.error;
+    if (senseRes.error) throw senseRes.error;
+
+    affixes = affixRes.data || [];
+    const senseMap = new Map();
+    (senseRes.data || []).forEach(s => {
+      if (!senseMap.has(s.word_id)) senseMap.set(s.word_id, []);
+      senseMap.get(s.word_id).push(s);
+    });
+
+    words = (wordRes.data || []).map(w => ({
+      ...w,
+      senses: senseMap.get(w.word_id) || []
+    }));
+
+    render();
+  } catch (err) {
+    console.error(err);
+    grid.innerHTML = `<div class="empty-state">載入失敗：${err.message || err}。請確認連線設定與 RLS Policy 是否正確。</div>`;
+  }
+}
+
+async function updateSense(senseId, patch) {
+  if (!sb) return;
+  const { error } = await sb.from('de_morph_senses').update(patch).eq('id', senseId);
+  if (error) {
+    alert('更新失敗：' + error.message);
+    return;
+  }
+  for (const w of words) {
+    const s = w.senses.find(item => item.id === senseId);
+    if (s) {
+      Object.assign(s, patch);
+      break;
+    }
+  }
+  render();
+}
+
+function toggleRead(senseId, currentVal) {
+  updateSense(senseId, { is_read: !currentVal });
+}
+
+function toggleMastered(senseId, currentVal) {
+  updateSense(senseId, { is_mastered: !currentVal });
+}
+
+function startEdit(senseId) {
+  editingSenseId = senseId;
+  render();
+}
+
+function cancelEdit() {
+  editingSenseId = null;
+  render();
+}
+
+async function saveEdit(senseId) {
+  const meaning_zh = document.getElementById(`edit_meaning_${senseId}`).value.trim();
+  const tag = document.getElementById(`edit_tag_${senseId}`).value;
+  const is_literal = document.getElementById(`edit_literal_${senseId}`).checked;
+  const sentence_de = document.getElementById(`edit_de_${senseId}`).value.trim();
+  const sentence_zh = document.getElementById(`edit_zh_${senseId}`).value.trim();
+
+  if (!meaning_zh || !sentence_de || !sentence_zh) {
+    alert('釋義與例句不可為空');
+    return;
+  }
+  editingSenseId = null;
+  await updateSense(senseId, { meaning_zh, tag, is_literal, sentence_de, sentence_zh, is_read: true });
+}
+
+function getUniqueKeys(mode) {
+  const counts = {};
+  words.forEach(w => {
+    if (mode === 'prefix') {
+      (w.prefixes || []).forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+    } else if (mode === 'root') {
+      if (w.root) counts[w.root] = (counts[w.root] || 0) + 1;
+    } else if (mode === 'suffix') {
+      (w.suffixes || []).forEach(s => { counts[s] = (counts[s] || 0) + 1; });
+    }
+  });
+  return Object.entries(counts).sort((a, b) => a[0].localeCompare(b[0], 'de'));
+}
+
+function switchMode(mode, targetKey = '__ALL__') {
+  currentMode = mode;
+  currentKey = targetKey;
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+  const titleMap = { prefix: '選擇前綴 (Prefix)', root: '選擇字根 (Root)', suffix: '選擇後綴 (Suffix)' };
+  document.getElementById('sidebarTitle').textContent = titleMap[mode];
+  render();
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'de-DE';
+  u.rate = 0.92;
+  window.speechSynthesis.speak(u);
+}
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function render() {
+  const search = document.getElementById('searchInput').value.trim().toLowerCase();
+  const readFilter = document.getElementById('readFilter').value;
+  const hideMastered = document.getElementById('filterHideMastered').checked;
+  const literalOnly = document.getElementById('filterLiteralOnly').checked;
+  const dailyOnly = document.getElementById('filterDailyOnly').checked;
+
+  // Populate Dropdown
+  const keys = getUniqueKeys(currentMode);
+  const select = document.getElementById('keySelect');
+  const allLabelMap = { prefix: '全部前綴 (All)', root: '全部字根 (All)', suffix: '全部後綴 (All)' };
+  select.innerHTML = `<option value="__ALL__" ${currentKey === '__ALL__' ? 'selected' : ''}>${allLabelMap[currentMode]}</option>` +
+    keys.map(([k, count]) => {
+      const label = currentMode === 'prefix' ? `${k}-` : (currentMode === 'suffix' ? `-${k}` : k);
+      return `<option value="${esc(k)}" ${k === currentKey ? 'selected' : ''}>${esc(label)} (${count})</option>`;
+    }).join('');
+
+  // Insight Banner
+  const banner = document.getElementById('insightBanner');
+  if (search) {
+    banner.innerHTML = `
+      <div class="title">全域搜尋：「${esc(search)}」</div>
+      <div class="desc">正在搜尋整個資料庫的單字、字根、中文釋義與例句。</div>
+    `;
+  } else if (currentKey === '__ALL__') {
+    banner.innerHTML = `
+      <div class="title">全部詞彙（${currentMode.toUpperCase()} 視角）</div>
+      <div class="desc">可從左側下拉選單篩選，或直接點擊卡片上的藍／黃／綠標籤進行交叉跳轉。</div>
+    `;
+  } else if (currentMode === 'prefix' || currentMode === 'suffix') {
+    const info = affixes.find(a => a.type === currentMode && a.affix === currentKey);
+    const displayAffix = currentMode === 'prefix' ? `${currentKey}-` : `-${currentKey}`;
+    banner.innerHTML = info
+      ? `<div class="title">${esc(displayAffix)} 核心意象：${esc(info.core_meaning_zh)}</div><div class="desc">${esc(info.description_zh || '')}</div>`
+      : `<div class="title">${esc(displayAffix)}</div><div class="desc">目前顯示所有包含此詞綴的字彙。</div>`;
+  } else {
+    banner.innerHTML = `
+      <div class="title">字根家族：${esc(currentKey)}</div>
+      <div class="desc">比較不同前綴／後綴加在「${esc(currentKey)}」上時的語意變化。</div>
+    `;
+  }
+
+  // Stats
+  let totalSenses = 0, readCount = 0, masteredCount = 0;
+  words.forEach(w => {
+    w.senses.forEach(s => {
+      totalSenses++;
+      if (s.is_read) readCount++;
+      if (s.is_mastered) masteredCount++;
+    });
+  });
+  document.getElementById('statsLine').innerHTML =
+    `單字總數：${words.length} 個｜釋義：${totalSenses} 筆<br>已讀驗證：${readCount}｜已熟悉：${masteredCount}`;
+
+  // Filter words
+  const matchedWords = words.filter(w => {
+    if (search) {
+      return w.word.toLowerCase().includes(search) ||
+             (w.root || '').toLowerCase().includes(search) ||
+             w.senses.some(s =>
+               s.meaning_zh.toLowerCase().includes(search) ||
+               s.sentence_de.toLowerCase().includes(search) ||
+               s.sentence_zh.toLowerCase().includes(search)
+             );
+    }
+    if (currentKey === '__ALL__') return true;
+    return (currentMode === 'prefix' && (w.prefixes || []).includes(currentKey)) ||
+           (currentMode === 'root' && w.root === currentKey) ||
+           (currentMode === 'suffix' && (w.suffixes || []).includes(currentKey));
+  });
+
+  // Render cards
+  const grid = document.getElementById('cardsGrid');
+  const cardsHtml = matchedWords.map(w => {
+    const filteredSenses = w.senses.filter(s => {
+      if (readFilter === 'unread' && s.is_read) return false;
+      if (readFilter === 'read' && !s.is_read) return false;
+      if (hideMastered && s.is_mastered) return false;
+      if (literalOnly && !s.is_literal) return false;
+      if (dailyOnly && s.tag !== 'daily') return false;
+      return true;
+    });
+    if (filteredSenses.length === 0) return '';
+
+    const sepText = w.pos === 'verb' ? (w.separable ? '可分離' : '不可分離') : '';
+    const chips = [
+      ...(w.prefixes || []).map(p => `<button class="chip chip-prefix" onclick="switchMode('prefix','${esc(p)}')">${esc(p)}-</button>`),
+      `<button class="chip chip-root" onclick="switchMode('root','${esc(w.root)}')">${esc(w.root)}</button>`,
+      ...(w.suffixes || []).map(s => `<button class="chip chip-suffix" onclick="switchMode('suffix','${esc(s)}')">-${esc(s)}</button>`)
+    ].join('');
+
+    const sensesHtml = filteredSenses.map(s => {
+      if (editingSenseId === s.id) {
+        return `
+        <div class="sense-item">
+          <div class="edit-form">
+            <div class="edit-row">
+              <div style="flex:1; min-width:180px;">
+                <div class="edit-label">中文釋義</div>
+                <input id="edit_meaning_${s.id}" class="edit-input" value="${esc(s.meaning_zh)}" />
+              </div>
+              <div>
+                <div class="edit-label">Tag</div>
+                <select id="edit_tag_${s.id}" class="edit-input" style="width:auto;">
+                  ${['daily','literal','formal','written','business','figurative'].map(t =>
+                    `<option value="${t}" ${s.tag === t ? 'selected' : ''}>${t}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              <label style="margin-top:16px; font-size:0.85rem; display:flex; align-items:center; gap:5px;">
+                <input id="edit_literal_${s.id}" type="checkbox" ${s.is_literal ? 'checked' : ''} /> 字面意義
+              </label>
+            </div>
+            <div>
+              <div class="edit-label">德語例句</div>
+              <input id="edit_de_${s.id}" class="edit-input" value="${esc(s.sentence_de)}" />
+            </div>
+            <div>
+              <div class="edit-label">中文翻譯</div>
+              <input id="edit_zh_${s.id}" class="edit-input" value="${esc(s.sentence_zh)}" />
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+              <button class="action-btn" onclick="cancelEdit()">取消</button>
+              <button class="btn-primary" onclick="saveEdit('${s.id}')">儲存並標為已讀</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      return `
+      <div class="sense-item ${s.is_mastered ? 'is-mastered' : ''}">
+        <div class="sense-top">
+          <div class="sense-top-left">
+            <span class="meaning-zh">${esc(s.meaning_zh)}</span>
+            <span class="badge badge-${esc(s.tag)}">${esc(s.tag)}</span>
+            <span class="badge ${s.is_literal ? 'badge-literal-true' : 'badge-literal-false'}">${s.is_literal ? '字面' : '延伸'}</span>
+          </div>
+          <div class="sense-actions">
+            <button class="action-btn ${s.is_read ? 'read-active' : ''}" onclick="toggleRead('${s.id}', ${s.is_read})">
+              ${s.is_read ? '✓ 已讀' : '標為已讀'}
+            </button>
+            <button class="action-btn ${s.is_mastered ? 'master-active' : ''}" onclick="toggleMastered('${s.id}', ${s.is_mastered})">
+              ${s.is_mastered ? '✓ 已熟悉' : '熟悉'}
+            </button>
+            <button class="action-btn" onclick="startEdit('${s.id}')">編輯</button>
+          </div>
+        </div>
+        <div class="sentence-box">
+          <div>
+            <div class="sentence-de">${esc(s.sentence_de)}</div>
+            <div class="sentence-zh">${esc(s.sentence_zh)}</div>
+          </div>
+          <button class="action-btn" onclick="speak('${s.sentence_de.replace(/'/g, "\\'")}')">朗讀</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `
+      <article class="word-card">
+        <div class="word-header">
+          <div class="word-morph">
+            <span class="word-title">${esc(w.word)}</span>
+            ${chips}
+          </div>
+          <div style="display:flex; gap:6px;">
+            <span class="chip-meta">${esc(w.pos)}</span>
+            ${sepText ? `<span class="chip-meta">${sepText}</span>` : ''}
+          </div>
+        </div>
+        ${sensesHtml}
+      </article>`;
+  }).filter(Boolean).join('');
+
+  grid.innerHTML = cardsHtml || `<div class="empty-state">找不到符合目前篩選條件的字彙。</div>`;
+}
+
+if (initSupabase()) {
+  loadData();
+}
+</script>
+</body>
+</html>
